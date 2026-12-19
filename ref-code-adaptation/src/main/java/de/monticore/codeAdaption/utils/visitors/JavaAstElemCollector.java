@@ -199,6 +199,13 @@ class TypeElementCollector implements JavaDSLVisitor2, JavaLightVisitor2 {
           public void visit(ASTLocalVariableDeclaration node) {
             localVars.add(node);
           }
+
+          // JavaDSL overrides EnhancedForControl, so for-each loop variables are
+          // ASTEnhancedForControlFormalParameter nodes instead of ASTFormalParameter nodes.
+          @Override
+          public void visit(ASTEnhancedForControlFormalParameter node) {
+            localVars.add(wrapAsLocalVariable(node));
+          }
         };
 
     // For-each loop variables are ASTFormalParameter nodes in the method body.
@@ -229,6 +236,27 @@ class TypeElementCollector implements JavaDSLVisitor2, JavaLightVisitor2 {
   private ASTLocalVariableDeclaration wrapAsLocalVariable(ASTFormalParameter param) {
     ASTLocalVariableDeclaration localVar =
         JavaDSLMill.localVariableDeclarationBuilder().setMCType(param.getMCType()).build();
+    localVar.set_SourcePositionStart(param.get_SourcePositionStart());
+    localVar.set_SourcePositionEnd(param.get_SourcePositionEnd());
+    var variableDeclarator =
+        JavaDSLMill.variableDeclaratorBuilder().setDeclarator(param.getDeclarator()).build();
+    variableDeclarator.set_SourcePositionStart(param.get_SourcePositionStart());
+    variableDeclarator.set_SourcePositionEnd(param.get_SourcePositionEnd());
+    localVar.getVariableDeclaratorList().add(variableDeclarator);
+    return localVar;
+  }
+
+  /**
+   * Wraps the variable of a JavaDSL for-each loop as an ASTLocalVariableDeclaration so it can be
+   * handled by the local variable matching path.
+   */
+  private ASTLocalVariableDeclaration wrapAsLocalVariable(
+      ASTEnhancedForControlFormalParameter param) {
+    var builder = JavaDSLMill.localVariableDeclarationBuilder().setVar(param.isVar());
+    if (param.isPresentMCType()) {
+      builder.setMCType(param.getMCType());
+    }
+    ASTLocalVariableDeclaration localVar = builder.build();
     localVar.set_SourcePositionStart(param.get_SourcePositionStart());
     localVar.set_SourcePositionEnd(param.get_SourcePositionEnd());
     var variableDeclarator =
